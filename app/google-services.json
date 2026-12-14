@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1088807622347",
+    "project_id": "courtconnect12",
+    "storage_bucket": "courtconnect12.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1088807622347:android:620abd9089f1adf6fb6d4e",
+        "android_client_info": {
+          "package_name": "com.example.courtconnect"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCqMyTJOsAE0wIuP3ZoJuhncKhxDV2THo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

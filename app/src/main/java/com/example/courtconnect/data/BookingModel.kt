@@ -15,7 +15,7 @@ data class UserProfile(
     @SerialName("user_fullname") val fullName: String = "",
     @SerialName("user_email") val email: String = "",
     @SerialName("user_phonenum") val phoneNum: String = "",
-    @SerialName("user_pass") val pass: String = ""
+    @SerialName("user_pass") val pass: String? = ""
 )
 
 @Serializable

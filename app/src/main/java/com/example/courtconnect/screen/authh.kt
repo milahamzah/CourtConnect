@@ -249,7 +249,7 @@ fun AuthScreen(
 
                                         if (user != null) {
                                             errorMessage = null
-                                            onAuthSuccess(user.userId, user.fullName, user.email, user.phoneNum, user.pass)
+                                            onAuthSuccess(user.userId, user.fullName, user.email, user.phoneNum, "")
                                         } else {
                                             isSuccessMode = false
                                             errorMessage = "Profile data missing. Please contact support."
@@ -295,7 +295,7 @@ fun AuthScreen(
                                             fullName = fullName,
                                             email = emailAddress,
                                             phoneNum = phoneNumber,
-                                            pass = password
+                                            pass = ""
                                         )
                                         SupabaseClient.client.postgrest["users"].insert(newUser)
 

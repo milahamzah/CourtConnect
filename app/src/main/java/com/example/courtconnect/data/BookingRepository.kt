@@ -15,7 +15,7 @@ import java.util.Locale
 class BookingRepository {
     private val client = SupabaseClient.client
 
-    // 🚀 THE LIVE DATA SOURCE OF TRUTH PIPELINE
+    // THE LIVE DATA SOURCE OF TRUTH PIPELINE
     private val _bookingsStream = MutableStateFlow<List<CourtBooking>>(emptyList())
     val bookingsStream: StateFlow<List<CourtBooking>> = _bookingsStream.asStateFlow()
 
@@ -25,7 +25,7 @@ class BookingRepository {
     suspend fun fetchAllBookings(): List<CourtBooking> = withContext(Dispatchers.IO) {
         try {
             Log.d("SupabaseSystem", "Querying remote bookings with joined slots...")
-            
+
             // Fetch bookings and include nested booking_slots
             val list = client.postgrest["bookings"]
                 .select(Columns.raw("*, booking_slots(*)"))
@@ -39,7 +39,7 @@ class BookingRepository {
                 }
 
             Log.d("SupabaseSystem", "Successfully downloaded ${list.size} joined records.")
-            _bookingsStream.value = list 
+            _bookingsStream.value = list
             list
         } catch (e: Exception) {
             Log.e("SupabaseSystem", "CRITICAL FETCH FAILURE: ${e.localizedMessage}")
@@ -81,12 +81,12 @@ class BookingRepository {
     }
 
     /**
-     * Handles dual-table insertion for the new normalized schema.
+     * Handles dual-table insertion for the new normalized schema with CR-01 double-booking prevention.
      */
-    suspend fun insertBooking(booking: CourtBooking) = withContext(Dispatchers.IO) {
+    suspend fun insertBooking(booking: CourtBooking): Boolean = withContext(Dispatchers.IO) {
         try {
-            Log.d("SupabaseSystem", "Step 1: Inserting into bookings table for User: ${booking.userId}")
-            
+            Log.d("SupabaseSystem", "Step 1: Validating slot availability for User: ${booking.userId}")
+
             // Format date to YYYY-MM-DD if it's in "D MMMM YYYY" format
             val formattedDate = try {
                 val inputFormat = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH)
@@ -97,13 +97,31 @@ class BookingRepository {
                 booking.bookingDate // Fallback if already formatted
             }
 
+            // [CR-01] Check existing bookings on the same date & court before inserting
+            val existingBookings = client.postgrest["bookings"]
+                .select(Columns.raw("*, booking_slots(*)"))
+                .decodeList<CourtBooking>()
+                .filter { it.bookingDate == formattedDate && it.status != "Cancelled" }
+
+            val takenSlots = existingBookings
+                .flatMap { it.slots }
+                .filter { it.courtId == booking.courtId }
+                .map { it.timeSlot }
+                .toSet()
+
+            val conflictingSlot = booking.selectedTimeSlots.firstOrNull { it in takenSlots }
+            if (conflictingSlot != null) {
+                Log.w("SupabaseSystem", "Double booking prevented: court ${booking.courtId} on $formattedDate at $conflictingSlot is already booked.")
+                return@withContext false
+            }
+
             // 1. Create the booking header
             val header = BookingHeader(
                 userId = booking.userId,
                 bookingDate = formattedDate,
                 status = booking.status
             )
-            
+
             val response = client.postgrest["bookings"].insert(header) {
                 select()
             }
@@ -121,23 +139,25 @@ class BookingRepository {
                         timeSlot = time
                     )
                 }
-                
+
                 client.postgrest["booking_slots"].insert(slotsToInsert)
                 Log.d("SupabaseSystem", "Successfully inserted into booking_slots.")
             }
 
             Log.d("SupabaseSystem", "Transactional insert complete.")
-            fetchAllBookings() 
+            fetchAllBookings()
+            true
         } catch (e: Exception) {
             Log.e("SupabaseSystem", "CRITICAL INSERTION ERROR: ${e.localizedMessage}")
             e.printStackTrace()
+            false
         }
     }
 
     suspend fun updateBooking(booking: CourtBooking) = withContext(Dispatchers.IO) {
         try {
             Log.d("SupabaseSystem", "Updating booking ${booking.bookingId} to status: ${booking.status}")
-            
+
             // Format date to YYYY-MM-DD if it's in "D MMMM YYYY" format
             val formattedDate = try {
                 val inputFormat = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH)
@@ -182,7 +202,7 @@ class BookingRepository {
             }
 
             Log.d("SupabaseSystem", "Update complete for booking ${booking.bookingId}")
-            fetchAllBookings() 
+            fetchAllBookings()
         } catch (e: Exception) {
             Log.e("SupabaseSystem", "CRITICAL UPDATE ERROR: ${e.localizedMessage}")
             e.printStackTrace()
@@ -197,7 +217,7 @@ class BookingRepository {
                     eq("booking_id", bookingId)
                 }
             }
-            fetchAllBookings() 
+            fetchAllBookings()
         } catch (e: Exception) {
             Log.e("SupabaseSystem", "CRITICAL DELETION ERROR: ${e.localizedMessage}")
             e.printStackTrace()
@@ -207,7 +227,7 @@ class BookingRepository {
     suspend fun updateUserProfile(userId: String, name: String, email: String, phone: String, pass: String) = withContext(Dispatchers.IO) {
         try {
             Log.d("SupabaseSystem", "Updating profile for User: $userId")
-            
+
             // 1. Update public.users table
             client.postgrest["users"].update(
                 mapOf(

@@ -27,6 +27,12 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.launch
+import java.security.MessageDigest
+
+private fun hashPassword(password: String): String {
+    val bytes = MessageDigest.getInstance("SHA-256").digest(password.toByteArray(Charsets.UTF_8))
+    return bytes.joinToString("") { "%02x".format(it) }
+}
 
 @Composable
 fun AuthScreen(
@@ -206,7 +212,6 @@ fun AuthScreen(
                                 isLoading = true
                                 scope.launch {
                                     try {
-                                        // 1. Check if the user exists in our database first
                                         val existingUser = SupabaseClient.client.postgrest["users"]
                                             .select {
                                                 filter {
@@ -222,7 +227,6 @@ fun AuthScreen(
                                             return@launch
                                         }
 
-                                        // 2. Verify credentials with Supabase Auth
                                         try {
                                             SupabaseClient.client.auth.signInWith(Email) {
                                                 this.email = emailAddress
@@ -238,7 +242,6 @@ fun AuthScreen(
                                         val uid = SupabaseClient.client.auth.currentUserOrNull()?.id
                                             ?: throw Exception("Authentication failed. No user ID found.")
 
-                                        // 3. Final profile fetch to ensure we have the correct data
                                         val user = SupabaseClient.client.postgrest["users"]
                                             .select {
                                                 filter {
@@ -279,23 +282,20 @@ fun AuthScreen(
                                 isLoading = true
                                 scope.launch {
                                     try {
-                                        // 1. Register the user in Supabase Authentication
                                         val userInfo = SupabaseClient.client.auth.signUpWith(Email) {
                                             this.email = emailAddress
                                             this.password = password
                                         }
 
-                                        // 2. Get the unique UID from Auth
                                         val uid = userInfo?.id ?: SupabaseClient.client.auth.currentUserOrNull()?.id
-                                            ?: throw Exception("Registration succeeded in Auth but UID retrieval failed.")
+                                        ?: throw Exception("Registration succeeded in Auth but UID retrieval failed.")
 
-                                        // 3. Create the profile in the public.users table using the Auth UID
                                         val newUser = UserProfile(
                                             userId = uid,
                                             fullName = fullName,
                                             email = emailAddress,
                                             phoneNum = phoneNumber,
-                                            pass = ""
+                                            pass = hashPassword(password)
                                         )
                                         SupabaseClient.client.postgrest["users"].insert(newUser)
 
@@ -305,7 +305,6 @@ fun AuthScreen(
                                         emailAddress = ""
                                         password = ""
                                     } catch (e: Exception) {
-                                        // Handle "stuck" users (Already in Auth but missing from Table)
                                         if (e.message?.contains("already registered", ignoreCase = true) == true) {
                                             errorMessage = "This email is already registered in Auth. Please delete it from Supabase Auth dashboard or try logging in."
                                         } else {

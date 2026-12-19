@@ -1,6 +1,10 @@
 package com.example.courtconnect.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.courtconnect.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -27,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.courtconnect.data.BookingRepository
 import com.example.courtconnect.data.CourtFacility
 import com.example.courtconnect.data.standardTimeline
@@ -300,16 +306,48 @@ fun LegendItem(color: Color, label: String) {
     }
 }
 
+private fun resolveCourtPhotoRes(details: CourtFacility): Int? {
+    val key = "${details.courtType} ${details.courtName}".lowercase(Locale.ENGLISH)
+    val isOutdoor = "outdoor" in key
+    return when {
+        "netball" in key -> if (isOutdoor) R.drawable.netball_out else R.drawable.netball_in
+        "badminton" in key -> if (isOutdoor) R.drawable.badminton_out else R.drawable.badminton_in
+        "basketball" in key -> if (isOutdoor) R.drawable.basketball_out else R.drawable.basketball_in
+        "futsal" in key -> if (isOutdoor) R.drawable.futsal_out else R.drawable.futsal_in
+        else -> null
+    }
+}
 @Composable
 fun CourtDetailsCard(details: CourtFacility) {
+    val photoRes = remember(details.id, details.courtType, details.courtName) {
+        resolveCourtPhotoRes(details)
+    }
+    var showPhotoPreview by remember(details.id) { mutableStateOf(false) }
+
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(85.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFF2F6FF)), contentAlignment = Alignment.Center) {
-                Icon(imageVector = Icons.Default.Place, contentDescription = null, tint = Color(0xFF4A5FC1), modifier = Modifier.size(36.dp))
+            Box(
+                modifier = Modifier
+                    .size(85.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFFF2F6FF))
+                    .clickable(enabled = photoRes != null) { showPhotoPreview = true },
+                contentAlignment = Alignment.Center
+            ) {
+                if (photoRes != null) {
+                    Image(
+                        painter = painterResource(id = photoRes),
+                        contentDescription = "${details.courtName} photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(imageVector = Icons.Default.Place, contentDescription = null, tint = Color(0xFF4A5FC1), modifier = Modifier.size(36.dp))
+                }
             }
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -324,6 +362,58 @@ fun CourtDetailsCard(details: CourtFacility) {
         }
         details.description?.let {
             Text(text = it, fontSize = 13.sp, color = Color(0xFF4A5568), lineHeight = 18.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp))
+        }
+    }
+
+    if (showPhotoPreview && photoRes != null) {
+        Dialog(
+            onDismissRequest = { showPhotoPreview = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.88f))
+                    .clickable { showPhotoPreview = false }
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = false) {}
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Image(
+                            painter = painterResource(id = photoRes),
+                            contentDescription = "${details.courtName} large photo",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(320.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = details.courtName,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = Color(0xFF1A202C)
+                            )
+                            TextButton(onClick = { showPhotoPreview = false }) {
+                                Text("Close")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

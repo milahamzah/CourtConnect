@@ -332,7 +332,6 @@ fun MainScreenShell(
                     initialName = userName,
                     initialEmail = userEmail,
                     initialPhone = userPhone,
-                    initialPassword = userPassword,
                     onSaveClicked = onProfileUpdate,
                     onLogoutTriggered = onLogoutAction,
                     onDeleteAccountTriggered = onDeleteAccountAction
